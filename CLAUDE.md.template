@@ -1,0 +1,291 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Agent Delegation Policy
+
+**Always delegate tasks to the most appropriate specialized agent.** Do not perform tasks directly when a better-suited agent exists.
+
+| Task Type | Agent | When to Use |
+|-----------|-------|-------------|
+| Go implementation | `go-craftsman` | Writing new Go code, implementing features, TDD |
+| Go code review | `go-reviewer` | Reviewing Go code for Effective Go compliance |
+| Architecture/design | `principal-architect` | Tech stack decisions, system design, implementation planning |
+| **Code analysis** | `principal-architect` + `Explore` | **Analyzing external codebases - always use explore sub-agents for large repos** |
+| Planning/breakdown | `scrum-master` | Breaking features into stories, sprint planning, coordination |
+| Codebase exploration | `Explore` | Finding files, searching code, understanding structure |
+| Access control code | `physical-access-control-optimizer` | Door access, badge readers, zone permissions |
+| Code quality review | `code-guardian` | Pre-merge reviews, quality assessment |
+| Test execution | `test-runner` | Running tests, identifying failures, fixing broken tests |
+| Azure DevOps work items | `azure-devops-workitem-creator` | Creating/updating stories, tasks, bugs |
+| Idea exploration | `brainstorm-socratic` | Refining ideas, generating stories, exploring approaches |
+
+**Guidelines:**
+- Before starting any non-trivial task, identify which agent is best suited
+- Use `Explore` agent for any open-ended codebase questions or searches
+- Use `go-craftsman` for ALL Go implementation work (not just complex tasks)
+- Use `principal-architect` when technical decisions or trade-offs are involved
+- **For code analysis of external/large codebases, ALWAYS use `principal-architect` with `Explore` sub-agents** - instruct the architect to spawn explore agents for searching
+- Run `go-reviewer` proactively after Go code is written
+- Run `test-runner` proactively after implementation is complete
+- Run `code-guardian` before finalizing significant changes
+
+## Agent Documentation
+
+**Important:** AI agent-specific documentation lives in `/agentdoc/`. Before starting work:
+
+1. Read relevant files in `/agentdoc/` for detailed implementation context
+2. Update `/agentdoc/` when making significant changes or discovering important patterns
+3. Keep `/agentdoc/` focused on information useful for AI agents (implementation details, edge cases, gotchas)
+
+Organization rules for `/agentdoc/`:
+
+- **One user story or feature per file** - each story/feature gets its own markdown file
+- Use descriptive filenames (e.g., `user-authentication.md`, `api-rate-limiting.md`)
+- Include acceptance criteria, implementation notes, and known issues
+
+Human-readable documentation (README.md, `/documentation/`) is for end users and developers. Agent documentation is for AI assistants working on the codebase.
+
+## Project Management Workflow
+
+### Task Board Setup
+
+For any project requiring task tracking, create an `agenttasks/` directory with:
+
+```
+agenttasks/
+├── board.json       # Main task board
+├── CHANGELOG.md     # Git commit changelog (maintained per-project)
+└── SESSION-RESUME.md # Session handoff notes (created by /gg)
+```
+
+### board.json Structure
+
+```json
+{
+  "project": "project-name",
+  "description": "Brief project description",
+  "lastUpdated": "YYYY-MM-DDTHH:MM:SSZ",
+  "columns": ["backlog", "todo", "in_progress", "review", "done"],
+  "labels": {
+    "critical": "#dc3545",
+    "architecture": "#6f42c1",
+    "security": "#fd7e14",
+    "testing": "#20c997",
+    "tooling": "#0dcaf0",
+    "documentation": "#6c757d",
+    "refactoring": "#ffc107"
+  },
+  "tasks": [],
+  "sprints": []
+}
+```
+
+### Task Format
+
+```json
+{
+  "id": "TASK-XXX",
+  "title": "Brief descriptive title",
+  "description": "Detailed description with acceptance criteria",
+  "status": "backlog|todo|in_progress|review|done",
+  "priority": "critical|high|medium|low",
+  "labels": ["label1", "label2"],
+  "module": "affected-module",
+  "createdAt": "YYYY-MM-DD",
+  "completedAt": "YYYY-MM-DD",
+  "assignee": "agent-name|null",
+  "dependsOn": "TASK-YYY",
+  "deliverables": ["file1", "file2"]
+}
+```
+
+### Workflow Rules
+
+1. **Check the board** before starting work to see current priorities
+2. **Update task status** when working on items: `backlog` → `todo` → `in_progress` → `review` → `done`
+3. **Add new tasks** with incrementing IDs (TASK-XXX format)
+4. **Reference task IDs** in commit messages when applicable
+5. **Run parallel tasks** only when they won't conflict (different modules/directories)
+
+## Changelog Workflow
+
+Maintain a changelog at `agenttasks/CHANGELOG.md` for each project. Update it with every meaningful commit.
+
+### CHANGELOG.md Format
+
+```markdown
+# Changelog
+
+## [Unreleased]
+
+### YYYY-MM-DD
+
+#### `<commit-hash>` - <commit-title>
+**Files:** X changed, +Y/-Z
+- Bullet points describing changes
+- Reference task IDs where applicable
+```
+
+### Changelog Entry Rules
+
+1. **Start each session** by reviewing the changelog to understand current state
+2. **Group by date** with most recent at top
+3. **Include commit hash** (short form) for reference
+4. **List file counts** and line changes
+5. **Describe what changed** and why, not just what files
+6. **Reference tasks** completed (e.g., "TASK-005: Add tests for module X")
+
+### Rollback Reference
+
+```bash
+# View commit details
+git show <commit-hash> --stat
+
+# Rollback to specific commit (keeps changes as uncommitted)
+git reset --soft <commit-hash>
+
+# Full rollback (discards changes)
+git reset --hard <commit-hash>
+
+# Create branch from known-good state
+git checkout -b hotfix <commit-hash>
+```
+
+## Session Commands
+
+- **`/sprint`** - Parallel task execution workflow. Launches coordinator + workers:
+  - `/sprint` - Default: 3 workers on board.json
+  - `/sprint [board]` - Specify which board file
+  - `/sprint [board] [workers]` - Specify workers (1-5)
+  - Monitors coordinator, restarts on context exhaustion
+  - See `~/.claude/skills/sprint.md` for full documentation
+
+- **`/gg`** - Goodnight/handoff command. Run at end of session to:
+  - Update `agenttasks/CHANGELOG.md` with any new commits
+  - Create/update `agenttasks/SESSION-RESUME.md` with session summary
+  - Document current state for next session pickup
+
+## Commit Message Format
+
+Use this format for commit messages:
+
+```
+TASK-XXX: Brief description of change
+
+- Detailed bullet point 1
+- Detailed bullet point 2
+- Reference related tasks/issues
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+```
+
+For non-task commits:
+
+```
+Brief description of change
+
+- Detailed explanation
+- Context for the change
+
+Co-Authored-By: Claude <noreply@anthropic.com>
+```
+
+## Project Overview
+
+<!-- TODO: Add your project description here -->
+[Project Name] is a [brief description of what the project does].
+
+## Build Commands
+
+```bash
+# TODO: Add your build commands here
+# Example:
+# task build          # Build the project
+# task build:dev      # Build for development
+```
+
+## Testing
+
+```bash
+# TODO: Add your test commands here
+# Example:
+# task test           # Run all tests
+# task test:unit      # Run unit tests only
+# task test:ci        # CI tests with coverage
+```
+
+## Linting and Formatting
+
+```bash
+# TODO: Add your lint/format commands here
+# Example:
+# task lint           # Run linter
+# task lint:fix       # Run linter with auto-fix
+# task format         # Format code
+```
+
+## Architecture
+
+<!-- TODO: Describe your project's architecture -->
+
+### Key Components
+
+- **Component 1**: Description
+- **Component 2**: Description
+
+### Data Flow
+
+Describe how data flows through your system.
+
+## Key Patterns
+
+<!-- TODO: Document patterns specific to your codebase -->
+
+### Pattern 1
+
+Description and example of how to use this pattern.
+
+### Pattern 2
+
+Description and example of how to use this pattern.
+
+## Code Quality Standards
+
+### Before Committing
+
+1. Run tests for affected modules
+2. Run linter if configured (`.golangci.yml` for Go projects)
+3. Review changes with appropriate agent (`go-reviewer` for Go)
+
+### Error Handling (Go)
+
+- Use sentinel errors: `var ErrXxx = errors.New("...")`
+- Return errors, don't log and return silently
+- Wrap errors with context: `fmt.Errorf("operation failed: %w", err)`
+
+### Prohibited Patterns (Go)
+
+- No `interface{}` in new code (use generics)
+- No `log.Fatal` in library code
+- No `panic` except for truly unrecoverable states
+- No `init()` functions
+- No global mutable state
+
+## Environment Setup
+
+<!-- TODO: Add environment setup instructions -->
+
+```bash
+# Example:
+# go env -w GOPRIVATE="go.yourcompany.dev/*"
+```
+
+## Configuration
+
+<!-- TODO: Describe configuration files and their purpose -->
+
+Configuration files are located in [path]. Key configuration options:
+
+- `config.yaml`: Main application configuration
+- `config.local.yaml`: Local development overrides (not committed)
